@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ระบบบริหารสต็อกวัสดุสิ้นเปลือง (7-Eleven Supply Use)</title>
+  <!-- Chart.js สำหรับแสดงกราฟแนวโน้ม -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --primary: #008053;
+      --primary-hover: #006642;
+      --primary-light: #E8F5E9;
+      --accent: #EA580C;
+      --danger: #DC2626;
+      --danger-light: #FEE2E2;
+      --warning: #D97706;
+      --warning-light: #FEF3C7;
+      --success: #16A34A;
+      --success-light: #DCFCE7;
+      --bg: #F8FAFC;
+      --card-bg: #FFFFFF;
+      --text: #0F172A;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --radius: 12px;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 90px;
+    }
+
+    /* Header Bar */
+    header {
+      background: linear-gradient(135deg, var(--primary), #005a3a);
+      color: white;
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      background: white;
+      color: #EA580C;
+      font-weight: 900;
+      font-size: 20px;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      opacity: 0.85;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Tab Panels */
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+      animation: fadeIn 0.2s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Bottom Navigation Bar for Mobile */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card-bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 4px;
+      z-index: 100;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+      flex: 1;
+      max-width: 80px;
+      transition: all 0.2s;
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+      background-color: var(--primary-light);
+    }
+
+    .nav-icon {
+      font-size: 20px;
+    }
+
+    /* KPI Summary Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--card-bg);
+      padding: 16px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border-left: 6px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-card.danger { border-left-color: var(--danger); }
+    .kpi-card.warning { border-left-color: var(--warning); }
+    .kpi-card.success { border-left-color: var(--success); }
+
+    .kpi-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    /* Cards & Panels */
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      min-height: 44px; /* Touch friendly */
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: white;
+    }
+    .btn-primary:hover { background-color: var(--primary-hover); }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: white;
+    }
+
+    .btn-secondary {
+      background-color: #F1F5F9;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { background-color: #E2E8F0; }
+
+    .btn-danger {
+      background-color: var(--danger);
+      color: white;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 13px;
+      min-height: 36px;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .badge-danger { background: var(--danger-light); color: var(--danger); }
+    .badge-warning { background: var(--warning-light); color: var(--warning); }
+    .badge-success { background: var(--success-light); color: var(--success); }
+    .badge-secondary { background: #F1F5F9; color: var(--text-muted); }
+
+    /* Tables */
+    .table-container {
+      overflow-x: auto;
+      margin: -4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    th {
+      background-color: #F8FAFC;
+      color: var(--text-muted);
+      font-weight: 600;
+      padding: 12px 14px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background-color: #F8FAFC; }
+
+    /* Form Inputs */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 15px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: white;
+      outline: none;
+      transition: border-color 0.2s;
+      min-height: 44px;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(0, 128, 83, 0.15);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 16px;
+    }
+
+    .modal-overlay.active { display: flex; }
+
+    .modal-card {
+      background: white;
+      width: 100%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: var(--radius);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+      padding: 24px;
+    }
+
+    /* Quick Stock Count Walkthrough Items */
+    .count-item-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      transition: transform 0.1s;
+    }
+
+    .count-item-card:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(0, 128, 83, 0.2);
+    }
+
+    .count-input-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .helper-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .alert-banner {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .alert-danger { background: var(--danger-light); color: var(--danger); }
+    .alert-warning { background: var(--warning-light); color: var(--warning); }
+    .alert-info { background: #E0F2FE; color: #0369A1; }
+    .alert-success { background: var(--success-light); color: var(--success); }
+
+    /* Code & Unit Tests block */
+    .test-box {
+      background: #0F172A;
+      color: #F8FAFC;
+      border-radius: 8px;
+      padding: 16px;
+      font-family: monospace;
+      font-size: 13px;
+      overflow-x: auto;
+      line-height: 1.6;
+    }
+
+    .test-pass { color: #4ADE80; font-weight: bold; }
+    .test-fail { color: #F87171; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo">7</div>
+      <div>
+        <div class="brand-title">Supply Use Management</div>
+        <div class="brand-subtitle" id="headerStoreName">สาขา 01234 สุขุมวิท 71 • สต็อกวัสดุสิ้นเปลือง</div>
+      </div>
+    </div>
+    <div>
+      <button class="btn btn-sm btn-secondary" onclick="exportFullJSON()" title="สำรองข้อมูล JSON">💾 สำรอง</button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="container">
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-content active">
+      <div class="kpi-grid">
+        <div class="kpi-card danger">
+          <div class="kpi-title">🔴 ต้องสั่งวันนี้</div>
+          <div class="kpi-val" id="kpiCriticalCount">0</div>
+          <div class="helper-text">ต่ำกว่าจุดสั่งซื้อ (ROP)</div>
+        </div>
+        <div class="kpi-card warning">
+          <div class="kpi-title">🟡 สั่งใน 1-3 วัน</div>
+          <div class="kpi-val" id="kpiWarningCount">0</div>
+          <div class="helper-text">ใกล้ถึงรอบสั่งถัดไป</div>
+        </div>
+        <div class="kpi-card success">
+          <div class="kpi-title">🟢 สต็อกปลอดภัย</div>
+          <div class="kpi-val" id="kpiSafeCount">0</div>
+          <div class="helper-text">ของพอใช้เกินรอบ</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📦 สถานะและคำแนะนำการสั่งซื้อ (Order Status)</div>
+          <button class="btn btn-primary btn-sm" onclick="switchTab('tab-suggestions')">🛒 สั่งของตามคำแนะนำ</button>
+        </div>
+        <div class="table-container">
+          <table id="dashboardTable">
+            <thead>
+              <tr>
+                <th>สถานะ</th>
+                <th>รหัส/ชื่อรายการ</th>
+                <th>คงเหลือ (พร้อมใช้)</th>
+                <th>ใช้/วัน</th>
+                <th>พอใช้อีก</th>
+                <th>วันสั่งช้าสุด</th>
+                <th>คำแนะนำสั่งซื้อ</th>
+              </tr>
+            </thead>
+            <tbody><!-- Dynamic --></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Trend Chart -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📈 กราฟแนวโน้มการใช้วัสดุเทียบยอดขาย</div>
+          <select id="chartItemSelect" class="form-control" style="width: auto; min-height: 36px;" onchange="renderChart()">
+            <!-- Dynamic items -->
+          </select>
+        </div>
+        <div style="position: relative; height: 260px; width: 100%;">
+          <canvas id="usageChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MASTER DATA -->
+    <section id="tab-items" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📋 ข้อมูลหลักวัสดุสิ้นเปลือง (Master Data)</div>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="itemSearchInput" class="form-control" placeholder="🔍 ค้นหารายการ..." style="min-height: 38px;" oninput="renderMasterTable()">
+            <button class="btn btn-primary btn-sm" onclick="openItemModal()">➕ เพิ่มรายการ</button>
+          </div>
+        </div>
+        <div class="table-container">
+          <table id="masterTable">
+            <thead>
+              <tr>
+                <th>รหัส</th>
+                <th>ชื่อรายการ</th>
+                <th>หมวดหมู่</th>
+                <th>ขนาดบรรจุ</th>
+                <th>MOQ</th>
+                <th>Lead Time</th>
+                <th>Safety Days</th>
+                <th>ตัวขับเคลื่อน (Driver)</th>
+                <th>สถานะ</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody><!-- Dynamic --></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STOCK COUNT (QUICK ENTRY) -->
+    <section id="tab-count" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📝 นับสต็อกด่วนหลังร้าน (Quick Walkthrough)</div>
+            <div class="helper-text">กรอกหน่วยสั่ง + หน่วยย่อย ระบบจะคำนวณและแปลงยอดให้อัตโนมัติ</div>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <label class="form-label" style="margin: 0;">วันที่นับ:</label>
+            <input type="date" id="countDateInput" class="form-control" style="min-height: 38px; width: auto;">
+            <button class="btn btn-primary btn-sm" onclick="saveStockCounts()">💾 บันทึกยอดนับทั้งหมด</button>
+          </div>
+        </div>
+
+        <div id="quickCountList">
+          <!-- Dynamic Count Cards -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DAILY SALES -->
+    <section id="tab-sales" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">💰 บันทึกยอดขายรายวัน (Daily Sales & Drivers)</div>
+          <button class="btn btn-secondary btn-sm" onclick="exportSalesCSV()">📥 ส่งออก Sales CSV</button>
+        </div>
+
+        <form id="salesForm" onsubmit="handleSalesSubmit(event)" style="background: #F8FAFC; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">วันที่ *</label>
+              <input type="date" id="saleDate" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">จำนวนบิล/ลูกค้า (บิล) *</label>
+              <input type="number" id="saleBills" class="form-control" min="0" required placeholder="เช่น 1250">
+            </div>
+            <div class="form-group">
+              <label class="form-label">ยอดขายรวม (บาท) *</label>
+              <input type="number" id="saleAmount" class="form-control" min="0" required placeholder="เช่น 85000">
+            </div>
+            <div class="form-group">
+              <label class="form-label">จำนวนแก้ว All Café (แก้ว)</label>
+              <input type="number" id="saleCups" class="form-control" min="0" placeholder="เช่น 320">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">💾 บันทึกยอดขาย</button>
+        </form>
+
+        <div class="table-container">
+          <table id="salesTable">
+            <thead>
+              <tr>
+                <th>วันที่</th>
+                <th>จำนวนบิล</th>
+                <th>ยอดขายรวม (บาท)</th>
+                <th>ยอด All Café (แก้ว)</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody><!-- Dynamic --></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ORDERS & RECEIVING -->
+    <section id="tab-orders" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🚚 ใบสั่งและการรับของ (Orders & Receiving)</div>
+        </div>
+
+        <div class="alert-banner alert-info">
+          ℹ️ รายการที่ "รอรับ (On Order)" จะถูกนำมาคิดในระบบคำนวณ เพื่อป้องกันการสั่งซื้อซ้ำซ้อน
+        </div>
+
+        <div class="table-container">
+          <table id="ordersTable">
+            <thead>
+              <tr>
+                <th>เลขที่สั่ง</th>
+                <th>วันที่สั่ง</th>
+                <th>กำหนดส่ง</th>
+                <th>รายการสินค้า</th>
+                <th>จำนวนสั่ง</th>
+                <th>สถานะ</th>
+                <th>การตรวจรับ</th>
+              </tr>
+            </thead>
+            <tbody><!-- Dynamic --></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: ORDER SUGGESTIONS -->
+    <section id="tab-suggestions" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🛒 ใบสั่งซื้อแนะนำประจำรอบ (Order Suggestion)</div>
+            <div class="helper-text">คำนวณจาก Safety Stock, Lead Time, Review Period, MOQ และพื้นที่เก็บ</div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyOrderText()">📋 คัดลอกส่ง LINE</button>
+            <button class="btn btn-primary btn-sm" onclick="confirmSuggestedOrder()">✅ ยืนยันสร้างใบสั่งซื้อ</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table id="suggestionTable">
+            <thead>
+              <tr>
+                <th>รายการ</th>
+                <th>คงเหลือ</th>
+                <th>On Order</th>
+                <th>ใช้/วัน</th>
+                <th>Target Stock</th>
+                <th>แนะนำสั่ง</th>
+                <th>ปรับแก้จำนวน (หน่วยสั่ง)</th>
+                <th>พอใช้อีกหลังรับ</th>
+              </tr>
+            </thead>
+            <tbody><!-- Dynamic --></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 7: REPORTS -->
+    <section id="tab-reports" class="tab-content">
+      <div class="card">
+        <div class="card-title" style="margin-bottom: 16px;">📊 รายงานวิเคราะห์และการแจ้งเตือนสต็อกผิดปกติ</div>
+        
+        <div class="alert-banner alert-danger" id="stockoutReportBanner" style="display: none;">
+          ⚠️ <strong>เตือนความเสี่ยงของขาด:</strong> มีรายการที่สต็อกเหลือน้อยกว่า 1.5 วัน
+        </div>
+
+        <div class="alert-banner alert-warning" id="overstockReportBanner" style="display: none;">
+          📦 <strong>เตือนสต็อกล้น (Overstock):</strong> มีรายการที่ของพอใช้เกิน 14 วัน หรือเกิน Max Stock
+        </div>
+
+        <div class="table-container">
+          <table id="reportTable">
+            <thead>
+              <tr>
+                <th>รายการ</th>
+                <th>อัตราการใช้ต่อวัน</th>
+                <th>ยอดใช้จริง 7 วัน</th>
+                <th>ยอดใช้จริง 28 วัน</th>
+                <th>Days of Cover</th>
+                <th>การประเมินพื้นที่ & ความเสี่ยง</th>
+              </tr>
+            </thead>
+            <tbody><!-- Dynamic --></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 8: SETTINGS & UNIT TESTS -->
+    <section id="tab-settings" class="tab-content">
+      <div class="card">
+        <div class="card-title" style="margin-bottom: 16px;">⚙️ การตั้งค่าระบบ (System Settings)</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">ชื่อสาขา 7-Eleven</label>
+            <input type="text" id="settingStoreName" class="form-control" value="สาขา 01234 สุขุมวิท 71">
+          </div>
+          <div class="form-group">
+            <label class="form-label">วันย้อนหลังที่ใช้คำนวณอัตราการใช้ (วัน)</label>
+            <select id="settingHistoryDays" class="form-control">
+              <option value="7">7 วันล่าสุด</option>
+              <option value="14">14 วันล่าสุด</option>
+              <option value="28" selected>28 วันล่าสุด (แนะนำ)</option>
+              <option value="56">56 วันล่าสุด</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">สต็อกสำรองเริ่มต้น (Safety Days)</label>
+            <input type="number" id="settingSafetyDays" class="form-control" value="2" min="1">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">รอบวันที่สั่งของ DC ได้ในสัปดาห์ (Order Schedule)</label>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <label><input type="checkbox" name="orderDays" value="0"> อาทิตย์</label>
+            <label><input type="checkbox" name="orderDays" value="1" checked> จันทร์</label>
+            <label><input type="checkbox" name="orderDays" value="2"> อังคาร</label>
+            <label><input type="checkbox" name="orderDays" value="3"> พุธ</label>
+            <label><input type="checkbox" name="orderDays" value="4" checked> พฤหัสบดี</label>
+            <label><input type="checkbox" name="orderDays" value="5"> ศุกร์</label>
+            <label><input type="checkbox" name="orderDays" value="6"> เสาร์</label>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-sm" onclick="saveSettings()">💾 บันทึกการตั้งค่า</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom: 16px;">💾 จัดการและสำรองข้อมูล (Data Management)</div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="exportFullJSON()">📤 ส่งออกข้อมูลทั้งหมด (JSON)</button>
+          <label class="btn btn-secondary btn-sm" style="margin: 0; cursor: pointer;">
+            📥 นำเข้าข้อมูล (JSON)
+            <input type="file" accept=".json" onchange="importFullJSON(event)" style="display: none;">
+          </label>
+          <button class="btn btn-accent btn-sm" onclick="loadSampleData()">🔄 โหลดข้อมูลตัวอย่าง 10 รายการ (28 วัน)</button>
+          <button class="btn btn-danger btn-sm" onclick="clearAllData()">🗑️ ล้างข้อมูลทั้งหมด</button>
+        </div>
+      </div>
+
+      <!-- Unit Test Console -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🧪 ตรวจสอบความถูกต้องของสูตรคำนวณ (Unit Tests)</div>
+          <button class="btn btn-primary btn-sm" onclick="runUnitTests()">▶️ รันการทดสอบ Unit Tests</button>
+        </div>
+        <div id="testOutput" class="test-box">กดปุ่ม "รันการทดสอบ Unit Tests" เพื่อตรวจสอบผลลัพธ์</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('tab-dashboard')">
+      <span class="nav-icon">📊</span>
+      <span>แดชบอร์ด</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-count')">
+      <span class="nav-icon">📝</span>
+      <span>นับสต็อก</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-suggestions')">
+      <span class="nav-icon">🛒</span>
+      <span>สั่งของ</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-orders')">
+      <span class="nav-icon">🚚</span>
+      <span>รับของ</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-sales')">
+      <span class="nav-icon">💰</span>
+      <span>ยอดขาย</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-items')">
+      <span class="nav-icon">📋</span>
+      <span>รายการ</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-reports')">
+      <span class="nav-icon">📈</span>
+      <span>รายงาน</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-settings')">
+      <span class="nav-icon">⚙️</span>
+      <span>ตั้งค่า</span>
+    </button>
+  </nav>
+
+  <!-- Modal: Item Edit / Add -->
+  <div class="modal-overlay" id="itemModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <div class="card-title" id="itemModalTitle">เพิ่มรายการวัสดุสิ้นเปลือง</div>
+        <button class="btn btn-sm btn-secondary" onclick="closeItemModal()">✕</button>
+      </div>
+      <form id="itemForm" onsubmit="handleItemSubmit(event)">
+        <input type="hidden" id="itemFormId">
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">รหัสสินค้า (Item Code) *</label>
+            <input type="text" id="itemCode" class="form-control" required placeholder="เช่น 7E-BAG-M">
+          </div>
+          <div class="form-group">
+            <label class="form-label">ชื่อรายการ *</label>
+            <input type="text" id="itemName" class="form-control" required placeholder="เช่น ถุงหิ้วขนาดกลาง">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">หมวดหมู่ *</label>
+            <input type="text" id="itemCategory" class="form-control" list="catList" required placeholder="เช่น บรรจุภัณฑ์">
+            <datalist id="catList">
+              <option value="บรรจุภัณฑ์"></option>
+              <option value="เครื่องดื่ม & All Café"></option>
+              <option value="อาหารและขนม"></option>
+              <option value="ทำความสะอาดและสุขอนามัย"></option>
+              <option value="อุปกรณ์สำนักงาน"></option>
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ตัวขับเคลื่อนยอดใช้ (Usage Driver) *</label>
+            <select id="itemDriver" class="form-control" required>
+              <option value="bills">(a) จำนวนบิล/ลูกค้าต่อวัน</option>
+              <option value="sales">(b) ยอดขายรวม (บาท) ต่อวัน</option>
+              <option value="all_cafe_cups">(c) ยอดแก้วเครื่องดื่ม All Café</option>
+              <option value="direct">(d) ไม่ผูก (ใช้ค่าเฉลี่ยการใช้ต่อวัน)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">หน่วยย่อย (Base Unit) *</label>
+            <input type="text" id="itemBaseUnit" class="form-control" required placeholder="เช่น ใบ, ชิ้น, ม้วน">
+          </div>
+          <div class="form-group">
+            <label class="form-label">หน่วยสั่งซื้อ (Order Unit) *</label>
+            <input type="text" id="itemOrderUnit" class="form-control" required placeholder="เช่น ลัง, แพ็ค, กล่อง">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">จำนวนต่อหน่วยสั่ง (Pack Size) *</label>
+            <input type="number" id="itemPackSize" class="form-control" min="1" required placeholder="เช่น 1000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">ยอดสั่งขั้นต่ำ MOQ (หน่วยสั่ง) *</label>
+            <input type="number" id="itemMOQ" class="form-control" min="1" required value="1">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">ระยะเวลารอของ Lead Time (วัน) *</label>
+            <input type="number" id="itemLeadTime" class="form-control" min="0" required value="2">
+          </div>
+          <div class="form-group">
+            <label class="form-label">สต็อกสำรอง Safety Days (วัน) *</label>
+            <input type="number" id="itemSafetyDays" class="form-control" min="0" required value="2">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">พื้นที่เก็บสูงสุด Max Stock (หน่วยย่อย)</label>
+            <input type="number" id="itemMaxStock" class="form-control" min="0" placeholder="ไม่ระบุ = ไม่จำกัด">
+          </div>
+          <div class="form-group">
+            <label class="form-label">สถานะการใช้งาน</label>
+            <select id="itemIsActive" class="form-control">
+              <option value="true">เปิดใช้งานปกติ</option>
+              <option value="false">เลิกใช้ (Inactive)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">หมายเหตุ</label>
+          <input type="text" id="itemNotes" class="form-control" placeholder="ระบุตำแหน่งเก็บ หรือข้อจำกัดเพิ่มเติม">
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+          <button type="button" class="btn btn-secondary" onclick="closeItemModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">💾 บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Receiving Order -->
+  <div class="modal-overlay" id="receiveModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <div class="card-title">📦 บันทึกตรวจรับของเข้าสต็อก</div>
+        <button class="btn btn-sm btn-secondary" onclick="closeReceiveModal()">✕</button>
+      </div>
+      <div id="receiveModalBody">
+        <!-- Dynamic receiving inputs -->
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT APPLICATION CORE -->
+  <script>
+    /**
+     * คีย์หลักสำหรับบันทึกข้อมูลใน LocalStorage
+     */
+    const STORAGE_KEY = 'SEVEN_SUPPLY_DATA';
+
+    /**
+     * โครงสร้างข้อมูลตั้งต้น (Initial State)
+     */
+    let appState = {
+      settings: {
+        storeName: "สาขา 01234 สุขุมวิท 71",
+        historyDays: 28,
+        defaultSafetyDays: 2,
+        orderSchedule: {
+          defaultOrderDays: [1, 4], // จันทร์ (1) และ พฤหัสบดี (4)
+          blackoutDates: []
+        }
+      },
+      items: [],
+      stockCounts: [],
+      dailySales: [],
+      orders: []
+    };
+
+    let chartInstance = null;
+
+    // --- APPLICATION LIFECYCLE & STORAGE ---
+
+    function initApp() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try {
+          appState = JSON.parse(stored);
+        } catch (e) {
+          console.error("Failed to parse LocalStorage", e);
+        }
+      }
+
+      // หากเปิดครั้งแรกและไม่มีข้อมูล ให้โหลด Mock Data 28 วันทันที
+      if (!appState.items || appState.items.length === 0) {
+        loadSampleData(false);
+      }
+
+      document.getElementById('countDateInput').value = getTodayString();
+      document.getElementById('saleDate').value = getTodayString();
+      updateStoreHeader();
+      renderAllViews();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function updateStoreHeader() {
+      if (appState.settings && appState.settings.storeName) {
+        document.getElementById('headerStoreName').innerText = `${appState.settings.storeName} • สต็อกวัสดุสิ้นเปลือง`;
+        document.getElementById('settingStoreName').value = appState.settings.storeName;
+        document.getElementById('settingHistoryDays').value = appState.settings.historyDays || 28;
+        document.getElementById('settingSafetyDays').value = appState.settings.defaultSafetyDays || 2;
+      }
+    }
+
+    function getTodayString() {
+      const now = new Date();
+      return now.toISOString().split('T')[0];
+    }
+
+    // --- CALCULATION ENGINE (ตรรกะและสูตรคำนวณสำคัญ) ---
+
+    /**
+     * คำนวณยอดใช้จริง (Actual Usage) ระหว่างการนับ 2 ครั้ง
+     * ยอดใช้ = ยอดนับครั้งก่อน + ยอดรับเข้าระหว่างช่วง - ยอดนับครั้งนี้
+     */
+    function computeUsageBetweenCounts(prevCount, currCount, receivedInPeriod) {
+      const d1 = new Date(prevCount.date);
+      const d2 = new Date(currCount.date);
+      const diffDays = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
+      
+      const usage = prevCount.totalBaseUnits + receivedInPeriod - currCount.totalBaseUnits;
+      return {
+        usage: usage,
+        dailyUsage: usage / diffDays,
+        days: diffDays,
+        isValid: usage >= 0 // ถ้าติดลบถือว่าข้อมูลผิดปกติ
+      };
+    }
+
+    /**
+     * คำนวณยอดรับเข้าทั้งหมดของสินค้าระหว่าง 2 วันที่
+     */
+    function getReceivedBetween(itemId, startDateStr, endDateStr) {
+      let totalReceived = 0;
+      appState.orders.forEach(order => {
+        if (order.status === 'RECEIVED' && order.receivedDate) {
+          if (order.receivedDate > startDateStr && order.receivedDate <= endDateStr) {
+            const line = order.items.find(i => i.itemId === itemId);
+            if (line) {
+              totalReceived += (line.receivedBaseUnits || (line.receivedPacks * getItemById(itemId).packSize));
+            }
+          }
+        }
+      });
+      return totalReceived;
+    }
+
+    /**
+     * คำนวณหาอัตราการใช้ต่อวันโดยเฉลี่ย (Forecast Daily Usage)
+     */
+    function calculateForecastDailyUsage(item, targetDateStr = getTodayString()) {
+      const historyDays = appState.settings.historyDays || 28;
+      const targetDate = new Date(targetDateStr);
+      const cutoffDate = new Date(targetDate);
+      cutoffDate.setDate(cutoffDate.getDate() - historyDays);
+      const cutoffStr = cutoffDate.toISOString().split('T')[0];
+
+      // หายอดนับทั้งหมดของสินค้านี้ เรียงตามวันที่
+      const counts = appState.stockCounts
+        .filter(c => c.itemId === item.id && c.date >= cutoffStr && c.date <= targetDateStr)
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+      let totalPeriodUsage = 0;
+      let totalValidDays = 0;
+
+      if (counts.length >= 2) {
+        for (let i = 1; i < counts.length; i++) {
+          const prev = counts[i - 1];
+          const curr = counts[i];
+          const rec = getReceivedBetween(item.id, prev.date, curr.date);
+          const res = computeUsageBetweenCounts(prev, curr, rec);
+          if (res.isValid) {
+            totalPeriodUsage += res.usage;
+            totalValidDays += res.days;
+          }
+        }
+      }
+
+      // หากผูกกับ Usage Driver (บิล, ยอดขาย, หรือแก้ว)
+      if (item.usageDriver && item.usageDriver !== 'direct' && totalValidDays > 0) {
+        const salesInRange = appState.dailySales.filter(s => s.date >= counts[0].date && s.date <= counts[counts.length - 1].date);
+        let totalDriver = 0;
+
+        salesInRange.forEach(s => {
+          if (item.usageDriver === 'bills') totalDriver += (s.totalBills || 0);
+          else if (item.usageDriver === 'sales') totalDriver += (s.totalSalesBaht || 0);
+          else if (item.usageDriver === 'all_cafe_cups') totalDriver += ((s.specificDrivers && s.specificDrivers.all_cafe_cups) || 0);
+        });
+
+        if (totalDriver > 0) {
+          const usageRatio = totalPeriodUsage / totalDriver;
+
+          // คำนวณหาค่าเฉลี่ย Driver ต่อวัน 7 วันล่าสุด
+          const recentSales = appState.dailySales
+            .filter(s => s.date <= targetDateStr)
+            .sort((a, b) => new Date(b.date) - new Date(a.date))
+            .slice(0, 7);
+
+          let avgRecentDriver = 0;
+          if (recentSales.length > 0) {
+            let sum = 0;
+            recentSales.forEach(s => {
+              if (item.usageDriver === 'bills') sum += (s.totalBills || 0);
+              else if (item.usageDriver === 'sales') sum += (s.totalSalesBaht || 0);
+              else if (item.usageDriver === 'all_cafe_cups') sum += ((s.specificDrivers && s.specificDrivers.all_cafe_cups) || 0);
+            });
+            avgRecentDriver = sum / recentSales.length;
+          }
+
+          return {
+            forecastDaily: Math.round(avgRecentDriver * usageRatio * 10) / 10,
+            usageRatio: usageRatio,
+            confidence: totalValidDays >= 14 ? 'HIGH' : 'LOW'
+          };
+        }
+      }
+
+      // กรณีไม่ผูก Driver หรือข้อมูลไม่พอ: ใช้อัตราการใช้เฉลี่ยถ่วงน้ำหนัก
+      if (totalValidDays > 0) {
+        const directAvg = totalPeriodUsage / totalValidDays;
+        return {
+          forecastDaily: Math.round(directAvg * 10) / 10,
+          usageRatio: null,
+          confidence: totalValidDays >= 14 ? 'HIGH' : 'LOW'
+        };
+      }
+
+      // Fallback เริ่มต้นถ้ายังไม่มีข้อมูลการนับย้อนหลัง
+      return { forecastDaily: 10, usageRatio: null, confidence: 'VERY_LOW' };
+    }
+
+    /**
+     * คำนวณหาวันสั่งซื้อถัดไป และ Review Period
+     */
+    function getOrderScheduleMetrics(currentDate = new Date()) {
+      const allowedDays = (appState.settings.orderSchedule && appState.settings.orderSchedule.defaultOrderDays) || [1, 4];
+      const currentDayOfWeek = currentDate.getDay();
+
+      // หาจำนวนวันจนถึงรอบสั่งถัดไป
+      let daysToNext = 1;
+      while (!allowedDays.includes((currentDayOfWeek + daysToNext) % 7)) {
+        daysToNext++;
+      }
+
+      // Review period = ระยะห่างเฉลี่ยของรอบสั่ง
+      const reviewPeriod = Math.max(2, Math.round(7 / allowedDays.length));
+
+      const nextOrderDate = new Date(currentDate);
+      nextOrderDate.setDate(nextOrderDate.getDate() + daysToNext);
+
+      return {
+        isOrderDayToday: allowedDays.includes(currentDayOfWeek),
+        reviewPeriod: reviewPeriod,
+        nextOrderDateStr: nextOrderDate.toISOString().split('T')[0]
+      };
+    }
+
+    /**
+     * คำนวณวิเคราะห์สต็อกและสร้างข้อเสนอแนะการสั่งซื้อ (Inventory & Order Suggestion Engine)
+     */
+    function evaluateItemReplenishment(item) {
+      const todayStr = getTodayString();
+      const forecastInfo = calculateForecastDailyUsage(item, todayStr);
+      const forecastDaily = Math.max(0.1, forecastInfo.forecastDaily);
+
+      // หายอดคงเหลือจากการนับล่าสุด
+      const latestCount = appState.stockCounts
+        .filter(c => c.itemId === item.id)
+        .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+
+      let currentStock = latestCount ? latestCount.totalBaseUnits : 0;
+      let daysSinceCount = 0;
+
+      if (latestCount) {
+        const countDate = new Date(latestCount.date);
+        const todayDate = new Date(todayStr);
+        daysSinceCount = Math.max(0, Math.round((todayDate - countDate) / (1000 * 60 * 60 * 24)));
+      }
+
+      // คำนวณหายอด On Order (สั่งแล้วรอรับ)
+      let onOrderUnits = 0;
+      appState.orders.forEach(order => {
+        if (order.status === 'PENDING') {
+          const line = order.items.find(i => i.itemId === item.id);
+          if (line) {
+            onOrderUnits += (line.orderedBaseUnits || (line.orderedPacks * item.packSize));
+          }
+        }
+      });
+
+      // สต็อกพร้อมใช้ (Available) = คงเหลือล่าสุด - คาดการณ์ใช้ตั้งแต่วันนับถึงวันนี้
+      const estimatedUsedSinceCount = Math.round(daysSinceCount * forecastDaily);
+      const availableStock = Math.max(0, currentStock - estimatedUsedSinceCount);
+      const totalAvailablePlusOnOrder = availableStock + onOrderUnits;
+
+      // ตัวชี้วัด Supply Chain
+      const safetyStock = Math.round(forecastDaily * item.safetyStockDays);
+      const leadTimeStock = Math.round(forecastDaily * item.leadTimeDays);
+      const rop = leadTimeStock + safetyStock;
+
+      const schedule = getOrderScheduleMetrics(new Date());
+      const reviewPeriod = schedule.reviewPeriod;
+
+      // Target Stock = ประมาณการใช้ × (Lead Time + Review Period) + Safety Stock
+      const targetStock = Math.round(forecastDaily * (item.leadTimeDays + reviewPeriod) + safetyStock);
+
+      // จำนวนที่ต้องการสั่ง (Net Required)
+      const netRequired = targetStock - totalAvailablePlusOnOrder;
+
+      let suggestedPacks = 0;
+      let spaceLimited = false;
+
+      if (netRequired > 0) {
+        // 1. แปลงเป็นหน่วยสั่งซื้อ (ปัดขึ้นด้วย Pack Size)
+        suggestedPacks = Math.ceil(netRequired / item.packSize);
+
+        // 2. ปรับให้ไม่ต่ำกว่า MOQ
+        if (suggestedPacks < item.moq) {
+          suggestedPacks = item.moq;
+        }
+
+        // 3. ตรวจสอบพื้นที่เก็บสูงสุด (Max Stock)
+        if (item.maxStock && item.maxStock > 0) {
+          const projectedStock = totalAvailablePlusOnOrder + (suggestedPacks * item.packSize);
+          if (projectedStock > item.maxStock) {
+            const allowedPacks = Math.floor((item.maxStock - totalAvailablePlusOnOrder) / item.packSize);
+            suggestedPacks = Math.max(item.moq, allowedPacks);
+            spaceLimited = true;
+          }
+        }
+      }
+
+      // Days of Cover (จำนวนวันที่ของพอใช้)
+      const daysOfCover = Math.round((availableStock / f
